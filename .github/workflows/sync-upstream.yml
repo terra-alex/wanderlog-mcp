@@ -1,0 +1,45 @@
+# Fork-only: merges shaikhspeare/wanderlog-mcp into main every day. It only pushes, and so
+# only redeploys Vercel, when the merge is clean and build + unit tests pass; otherwise the run fails and GitHub emails the owner.
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: sync-upstream
+
+jobs:
+  sync:
+    if: github.repository == 'terra-alex/wanderlog-mcp'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Merge upstream main
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/shaikhspeare/wanderlog-mcp.git
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git merge --no-edit upstream/main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.merge.outputs.changed == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.merge.outputs.changed == 'true'
+        run: npm ci && npm run build && npm run test
+      - if: steps.merge.outputs.changed == 'true'
+        run: git push origin HEAD:main
