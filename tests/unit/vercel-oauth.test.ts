@@ -65,3 +65,48 @@ describe("extractLoginToken", () => {
     expect(extractLoginToken("")).toBeNull();
   });
 });
+
+describe("adaptToolList (ChatGPT schema compatibility)", () => {
+  it("turns both tuple forms into a fixed-length item schema", async () => {
+    const { adaptToolList } = await import("../../lib/openai-compat.js");
+    const draft07 = {
+      type: "array",
+      items: [{ type: "number" }, { type: "number" }],
+      additionalItems: false,
+    };
+    const draft2020 = {
+      type: "array",
+      prefixItems: [{ type: "number" }, { type: "number" }],
+      items: false,
+    };
+    adaptToolList({
+      tools: [{ name: "a", inputSchema: { properties: { a: draft07, b: draft2020 } } }],
+    });
+    for (const s of [draft07, draft2020]) {
+      expect(s).toEqual({ type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 });
+    }
+  });
+
+  it("caps descriptions at 1024 characters and leaves short ones alone", async () => {
+    const { adaptToolList } = await import("../../lib/openai-compat.js");
+    const long = "line of text\n".repeat(150);
+    const result = adaptToolList({
+      tools: [
+        { name: "a", description: long },
+        { name: "b", description: "short" },
+      ],
+    });
+    expect(result.tools[0].description.length).toBeLessThanOrEqual(1024);
+    expect(result.tools[1].description).toBe("short");
+  });
+
+  it("only rewrites JSON-RPC bodies that carry a tool list", async () => {
+    const { adaptJsonRpcBody } = await import("../../lib/openai-compat.js");
+    const other = JSON.stringify({ jsonrpc: "2.0", id: 1, result: { content: [] } });
+    expect(adaptJsonRpcBody(other)).toBe(other);
+    expect(adaptJsonRpcBody("event: message\ndata: x")).toBe("event: message\ndata: x");
+    const sse = `event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: 2, result: { tools: [{ name: "t", inputSchema: { properties: { r: { type: "array", prefixItems: [{ type: "number" }], items: false } } } }] } })}\n\n`;
+    expect(adaptJsonRpcBody(sse)).not.toContain("prefixItems");
+    expect(adaptJsonRpcBody(sse).startsWith("event: message\ndata: {")).toBe(true);
+  });
+});

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import type { AppContext } from "./context.ts";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createContext } from "./context.js";
 import { WanderlogError } from "./errors.js";
 import { buildServer } from "./server.js";
@@ -28,19 +28,18 @@ async function main() {
     );
   }
 
-  const server = buildServer(ctx);
-  const transport = new StdioServerTransport();
+  // serveStdio answers 2026-07-28 clients and 2025-era (initialize) clients from the same factory.
+  const stdio = serveStdio(() => buildServer(ctx));
 
   const shutdown = async (signal: string) => {
     process.stderr.write(`[wanderdog] ${signal} received, shutting down\n`);
     ctx.pool.closeAll();
-    await server.close();
+    await stdio.close();
     process.exit(0);
   };
   process.on("SIGINT", () => void shutdown("SIGINT"));
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
-  await server.connect(transport);
   process.stderr.write("[wanderdog] ready (stdio)\n");
 }
 

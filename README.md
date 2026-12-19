@@ -320,6 +320,8 @@ How it works:
 - Stateless: there's no database. Client registrations, codes, access tokens (7 days) and refresh tokens (1 year) are AES-256-GCM blobs sealed with `TOKEN_SECRET`; the Wanderlog session lives only inside the user's own tokens. Rotating `TOKEN_SECRET` signs everyone out.
 - Dynamic client registration and Client ID Metadata Documents are both supported. PKCE (S256) is required.
 - Every MCP request checks the Wanderlog session first and answers 401 if it has ended, so the client sends the user back to sign in.
+- Built on the v2 MCP TypeScript SDK: the endpoint speaks protocol revision 2026-07-28 (`server/discover`, no handshake, cacheable tool list) and still serves 2025-era clients that open with `initialize`. The same applies to the stdio and Express entry points.
+- ChatGPT rejects an app whose tool list has any description over 1024 characters or a tuple-typed array, so `lib/openai-compat.js` adapts the `tools/list` result on the way out.
 - Passwords and app links are used once to log in and are never stored. Whoever runs the deployment could still decrypt sessions with `TOKEN_SECRET`, so only sign in to deployments you trust.
 
 ## Refreshing your cookie

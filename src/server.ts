@@ -1,4 +1,5 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
 import type { AppContext } from "./context.js";
 import { VERSION } from "./version.js";
 import {
@@ -225,10 +226,21 @@ JOURNALING (a trip's travelogue of places the user actually visited):
     wanderlog_edit_journal can also set the trip-level journal summary via new_summary.
 `.trim();
 
+// v2 deprecates raw shapes for inputSchema; most tool modules export a shape, a few a z.object.
+function toSchema(schema: z.ZodRawShape | z.ZodType): z.ZodType<Record<string, unknown>> {
+  return (schema instanceof z.ZodType ? schema : z.object(schema)) as z.ZodType<
+    Record<string, unknown>
+  >;
+}
+
 export function buildServer(ctx: AppContext): McpServer {
   const server = new McpServer(
     { name: "wanderlog-mcp", version: VERSION },
-    { instructions: SERVER_INSTRUCTIONS },
+    {
+      instructions: SERVER_INSTRUCTIONS,
+      // The tool list is the same for every user, so 2026-07-28 clients may cache it for an hour.
+      cacheHints: { "tools/list": { ttlMs: 3_600_000, cacheScope: "public" } },
+    },
   );
 
   server.registerTool(
@@ -236,7 +248,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "List Wanderlog trips",
       description: listTripsDescription,
-      inputSchema: listTripsInputSchema,
+      inputSchema: toSchema(listTripsInputSchema),
     },
     requireAuth(ctx, async (args) => listTrips(ctx, args as Parameters<typeof listTrips>[1])),
   );
@@ -246,7 +258,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Get a Wanderlog trip",
       description: getTripDescription,
-      inputSchema: getTripInputSchema,
+      inputSchema: toSchema(getTripInputSchema),
     },
     requireAuth(ctx, async (args) => getTrip(ctx, args as Parameters<typeof getTrip>[1])),
   );
@@ -256,7 +268,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Get the wanderlog.com URL for a trip",
       description: getTripUrlDescription,
-      inputSchema: getTripUrlInputSchema,
+      inputSchema: toSchema(getTripUrlInputSchema),
     },
     requireAuth(ctx, async (args) => getTripUrl(ctx, args as Parameters<typeof getTripUrl>[1])),
   );
@@ -266,7 +278,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Get a trip's email-import address",
       description: getTripForwardingEmailDescription,
-      inputSchema: getTripForwardingEmailInputSchema,
+      inputSchema: toSchema(getTripForwardingEmailInputSchema),
     },
     requireAuth(ctx, async (args) =>
       getTripForwardingEmail(ctx, args as Parameters<typeof getTripForwardingEmail>[1]),
@@ -278,7 +290,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Search places near a Wanderlog trip",
       description: searchPlacesDescription,
-      inputSchema: searchPlacesInputSchema,
+      inputSchema: toSchema(searchPlacesInputSchema),
     },
     requireAuth(ctx, async (args) => searchPlaces(ctx, args as Parameters<typeof searchPlaces>[1])),
   );
@@ -288,7 +300,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Search Wanderlog travel guides",
       description: searchGuidesDescription,
-      inputSchema: searchGuidesInputSchema,
+      inputSchema: toSchema(searchGuidesInputSchema),
     },
     requireAuth(ctx, async (args) => searchGuides(ctx, args as Parameters<typeof searchGuides>[1])),
   );
@@ -298,7 +310,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Read a Wanderlog travel guide",
       description: getGuideDescription,
-      inputSchema: getGuideInputSchema,
+      inputSchema: toSchema(getGuideInputSchema),
     },
     requireAuth(ctx, async (args) => getGuide(ctx, args as Parameters<typeof getGuide>[1])),
   );
@@ -308,7 +320,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Search hotels for a destination",
       description: searchHotelsDescription,
-      inputSchema: searchHotelsInputSchema,
+      inputSchema: toSchema(searchHotelsInputSchema),
     },
     requireAuth(ctx, async (args) => searchHotels(ctx, args as Parameters<typeof searchHotels>[1])),
   );
@@ -318,7 +330,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Create a Wanderlog trip",
       description: createTripDescription,
-      inputSchema: createTripInputSchema,
+      inputSchema: toSchema(createTripInputSchema),
     },
     requireAuth(ctx, async (args) => createTrip(ctx, args as Parameters<typeof createTrip>[1])),
   );
@@ -328,7 +340,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Permanently delete a Wanderlog trip",
       description: deleteTripDescription,
-      inputSchema: deleteTripInputSchema,
+      inputSchema: toSchema(deleteTripInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -344,7 +356,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a place to a Wanderlog trip",
       description: addPlaceDescription,
-      inputSchema: addPlaceInputSchema,
+      inputSchema: toSchema(addPlaceInputSchema),
     },
     requireAuth(ctx, async (args) => addPlace(ctx, args as Parameters<typeof addPlace>[1])),
   );
@@ -354,7 +366,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a hotel booking to a Wanderlog trip",
       description: addHotelDescription,
-      inputSchema: addHotelInputSchema,
+      inputSchema: toSchema(addHotelInputSchema),
     },
     requireAuth(ctx, async (args) => addHotel(ctx, args as Parameters<typeof addHotel>[1])),
   );
@@ -364,7 +376,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a note to a Wanderlog trip",
       description: addNoteDescription,
-      inputSchema: addNoteInputSchema,
+      inputSchema: toSchema(addNoteInputSchema),
     },
     requireAuth(ctx, async (args) => addNote(ctx, args as Parameters<typeof addNote>[1])),
   );
@@ -374,7 +386,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a checklist to a Wanderlog trip",
       description: addChecklistDescription,
-      inputSchema: addChecklistInputSchema,
+      inputSchema: toSchema(addChecklistInputSchema),
     },
     requireAuth(ctx, async (args) => addChecklist(ctx, args as Parameters<typeof addChecklist>[1])),
   );
@@ -384,7 +396,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Update a place with notes, times, or both",
       description: annotatePlaceDescription,
-      inputSchema: annotatePlaceInputSchema,
+      inputSchema: toSchema(annotatePlaceInputSchema),
     },
     requireAuth(ctx, async (args) =>
       annotatePlace(ctx, args as Parameters<typeof annotatePlace>[1]),
@@ -396,7 +408,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a budget expense to a Wanderlog trip",
       description: addExpenseDescription,
-      inputSchema: addExpenseInputSchema,
+      inputSchema: toSchema(addExpenseInputSchema),
     },
     requireAuth(ctx, async (args) => addExpense(ctx, args as Parameters<typeof addExpense>[1])),
   );
@@ -406,7 +418,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "List budget expenses on a Wanderlog trip",
       description: listExpensesDescription,
-      inputSchema: listExpensesInputSchema,
+      inputSchema: toSchema(listExpensesInputSchema),
     },
     requireAuth(ctx, async (args) => listExpenses(ctx, args as Parameters<typeof listExpenses>[1])),
   );
@@ -416,7 +428,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Remove a budget expense from a Wanderlog trip",
       description: removeExpenseDescription,
-      inputSchema: removeExpenseInputSchema,
+      inputSchema: toSchema(removeExpenseInputSchema),
     },
     requireAuth(ctx, async (args) =>
       removeExpense(ctx, args as Parameters<typeof removeExpense>[1]),
@@ -428,7 +440,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Edit a budget expense on a Wanderlog trip",
       description: editExpenseDescription,
-      inputSchema: editExpenseInputSchema,
+      inputSchema: toSchema(editExpenseInputSchema),
     },
     requireAuth(ctx, async (args) => editExpense(ctx, args as Parameters<typeof editExpense>[1])),
   );
@@ -438,7 +450,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Remove a place from a Wanderlog trip",
       description: removePlaceDescription,
-      inputSchema: removePlaceInputSchema,
+      inputSchema: toSchema(removePlaceInputSchema),
     },
     requireAuth(ctx, async (args) => removePlace(ctx, args as Parameters<typeof removePlace>[1])),
   );
@@ -448,7 +460,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Move a block within its itinerary section",
       description: moveBlockDescription,
-      inputSchema: moveBlockInputSchema,
+      inputSchema: toSchema(moveBlockInputSchema),
     },
     requireAuth(ctx, async (args) => moveBlock(ctx, args as Parameters<typeof moveBlock>[1])),
   );
@@ -458,7 +470,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Edit note content in a Wanderlog trip",
       description: editNoteDescription,
-      inputSchema: editNoteInputSchema,
+      inputSchema: toSchema(editNoteInputSchema),
     },
     requireAuth(ctx, async (args) => editNote(ctx, args as Parameters<typeof editNote>[1])),
   );
@@ -468,7 +480,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Tick or untick a checklist item in a Wanderlog trip",
       description: setChecklistItemDescription,
-      inputSchema: setChecklistItemInputSchema,
+      inputSchema: toSchema(setChecklistItemInputSchema),
     },
     requireAuth(ctx, async (args) =>
       setChecklistItem(ctx, args as Parameters<typeof setChecklistItem>[1]),
@@ -480,7 +492,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Remove a note from a Wanderlog trip",
       description: removeNoteDescription,
-      inputSchema: removeNoteInputSchema,
+      inputSchema: toSchema(removeNoteInputSchema),
     },
     requireAuth(ctx, async (args) => removeNote(ctx, args as Parameters<typeof removeNote>[1])),
   );
@@ -490,7 +502,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Update a Wanderlog trip's date range",
       description: updateTripDatesDescription,
-      inputSchema: updateTripDatesInputSchema,
+      inputSchema: toSchema(updateTripDatesInputSchema),
     },
     requireAuth(ctx, async (args) =>
       updateTripDates(ctx, args as Parameters<typeof updateTripDates>[1]),
@@ -502,7 +514,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Rename a day heading in a Wanderlog trip",
       description: renameDayDescription,
-      inputSchema: renameDayInputSchema,
+      inputSchema: toSchema(renameDayInputSchema),
     },
     requireAuth(ctx, async (args) => renameDay(ctx, args as Parameters<typeof renameDay>[1])),
   );
@@ -512,7 +524,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "List journal stops in a Wanderlog trip",
       description: listJournalDescription,
-      inputSchema: listJournalInputSchema,
+      inputSchema: toSchema(listJournalInputSchema),
     },
     requireAuth(ctx, async (args) => listJournal(ctx, args as Parameters<typeof listJournal>[1])),
   );
@@ -522,7 +534,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a journal stop to a Wanderlog trip",
       description: addJournalDescription,
-      inputSchema: addJournalInputSchema,
+      inputSchema: toSchema(addJournalInputSchema),
     },
     requireAuth(ctx, async (args) => addJournal(ctx, args as Parameters<typeof addJournal>[1])),
   );
@@ -532,7 +544,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Edit a journal stop or summary in a Wanderlog trip",
       description: editJournalDescription,
-      inputSchema: editJournalInputSchema,
+      inputSchema: toSchema(editJournalInputSchema),
     },
     requireAuth(ctx, async (args) => editJournal(ctx, args as Parameters<typeof editJournal>[1])),
   );
@@ -542,7 +554,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Remove a journal stop from a Wanderlog trip",
       description: removeJournalDescription,
-      inputSchema: removeJournalInputSchema,
+      inputSchema: toSchema(removeJournalInputSchema),
     },
     requireAuth(ctx, async (args) =>
       removeJournal(ctx, args as Parameters<typeof removeJournal>[1]),
@@ -554,7 +566,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a custom section to a Wanderlog trip",
       description: addSectionDescription,
-      inputSchema: addSectionInputSchema,
+      inputSchema: toSchema(addSectionInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -570,7 +582,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Rename a custom section in a Wanderlog trip",
       description: updateSectionDescription,
-      inputSchema: updateSectionInputSchema,
+      inputSchema: toSchema(updateSectionInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -588,7 +600,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Delete a custom section from a Wanderlog trip",
       description: deleteSectionDescription,
-      inputSchema: deleteSectionInputSchema,
+      inputSchema: toSchema(deleteSectionInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -606,7 +618,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Move a place to another list or day",
       description: movePlaceDescription,
-      inputSchema: movePlaceInputSchema,
+      inputSchema: toSchema(movePlaceInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -622,7 +634,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Reorder places within a list or day",
       description: reorderPlacesDescription,
-      inputSchema: reorderPlacesInputSchema,
+      inputSchema: toSchema(reorderPlacesInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -640,7 +652,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Reorder custom lists",
       description: reorderSectionsDescription,
-      inputSchema: reorderSectionsInputSchema,
+      inputSchema: toSchema(reorderSectionsInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -658,7 +670,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Sort a day's timed stops chronologically",
       description: sortDayDescription,
-      inputSchema: sortDayInputSchema,
+      inputSchema: toSchema(sortDayInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -674,7 +686,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a ferry, bus, or train leg",
       description: addTransitDescription,
-      inputSchema: addTransitInputSchema,
+      inputSchema: toSchema(addTransitInputSchema),
     },
     requireAuth(ctx, async (args) => addTransit(ctx, args as Parameters<typeof addTransit>[1])),
   );
@@ -684,7 +696,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a rental car",
       description: addCarRentalDescription,
-      inputSchema: addCarRentalInputSchema,
+      inputSchema: toSchema(addCarRentalInputSchema),
     },
     requireAuth(ctx, async (args) => addCarRental(ctx, args as Parameters<typeof addCarRental>[1])),
   );
@@ -694,7 +706,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Add a flight",
       description: addFlightDescription,
-      inputSchema: addFlightInputSchema,
+      inputSchema: toSchema(addFlightInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -710,7 +722,7 @@ export function buildServer(ctx: AppContext): McpServer {
     {
       title: "Edit a flight",
       description: editFlightDescription,
-      inputSchema: editFlightInputSchema,
+      inputSchema: toSchema(editFlightInputSchema),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,

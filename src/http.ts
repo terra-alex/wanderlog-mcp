@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
+import { createMcpExpressApp } from "@modelcontextprotocol/express";
+import { toNodeHandler } from "@modelcontextprotocol/node";
+import { createMcpHandler } from "@modelcontextprotocol/server";
 import { normalizeCookie, type Config } from "./config.js";
 import { RestClient } from "./transport/rest.js";
 import { ShareDBPool } from "./transport/sharedb.js";
@@ -138,14 +139,10 @@ async function main() {
       return;
     }
 
-    const server = buildServer(ctx);
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-    });
-
+    // Serves 2026-07-28 clients and 2025-era clients (statelessly) from one per-request factory.
+    const handler = createMcpHandler(() => buildServer(ctx), { responseMode: "json" });
     try {
-      await server.connect(transport);
-      await transport.handleRequest(req, res, req.body);
+      await toNodeHandler(handler)(req, res, req.body);
     } catch (error) {
       console.error("[wanderdog] error handling request:", error);
       if (!res.headersSent) {
@@ -156,11 +153,6 @@ async function main() {
         });
       }
     }
-
-    res.on("close", () => {
-      transport.close();
-      server.close();
-    });
   };
 
   app.post("/mcp", handleMcp);
